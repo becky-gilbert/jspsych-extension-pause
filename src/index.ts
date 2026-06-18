@@ -134,6 +134,14 @@ class PauseExtension implements JsPsychExtension {
   private paused = false;
   private pauseEvents: Array<{ eventType: string; eventTime: number }> = [];
   private trialStartTime = 0;
+  // Tracks plugin timers (registered via pluginAPI.setTimeout) so they can be paused/resumed.
+  private pauseableTimeouts = new Map<number, {
+    callback: () => void;
+    delay: number;        // remaining delay at the time of the last schedule/reschedule
+    scheduledAt: number;  // performance.now() when this schedule started
+    windowHandle: number | null; // null while paused
+  }>();
+  private nextPauseableId = 1;
   private params: Required<InitializeParameters> = {
     allow_key_response: true,
     key_pause_unpause: " ",
@@ -164,6 +172,7 @@ class PauseExtension implements JsPsychExtension {
 
   initialize = (params: InitializeParameters): Promise<void> => {
     this.params = { ...this.params, ...params };
+    this.patchPluginApiTimeouts();
     return Promise.resolve();
   };
 
@@ -267,6 +276,58 @@ class PauseExtension implements JsPsychExtension {
     }
   }
 
+  // Replaces pluginAPI.setTimeout/clearAllTimeouts with versions that support pause/resume.
+  // Called once in initialize(). The patches stay in effect for the entire experiment.
+  private patchPluginApiTimeouts(): void {
+    const pluginAPI = this.jsPsych.pluginAPI;
+    const originalClearAll = pluginAPI.clearAllTimeouts.bind(pluginAPI);
+
+    pluginAPI.setTimeout = (callback: () => void, delay: number): number => {
+      const id = this.nextPauseableId++;
+      const scheduledAt = performance.now();
+      const windowHandle = window.setTimeout(() => {
+        this.pauseableTimeouts.delete(id);
+        callback();
+      }, delay);
+      this.pauseableTimeouts.set(id, { callback, delay, scheduledAt, windowHandle });
+      return windowHandle;
+    };
+
+    pluginAPI.clearAllTimeouts = (): void => {
+      for (const info of this.pauseableTimeouts.values()) {
+        if (info.windowHandle !== null) {
+          window.clearTimeout(info.windowHandle);
+        }
+      }
+      this.pauseableTimeouts.clear();
+      originalClearAll();
+    };
+  }
+
+  private pausePluginTimeouts(): void {
+    const now = performance.now();
+    for (const [id, info] of this.pauseableTimeouts) {
+      if (info.windowHandle !== null) {
+        window.clearTimeout(info.windowHandle);
+        const remaining = Math.max(0, info.delay - (now - info.scheduledAt));
+        this.pauseableTimeouts.set(id, { ...info, delay: remaining, scheduledAt: now, windowHandle: null });
+      }
+    }
+  }
+
+  private resumePluginTimeouts(): void {
+    const now = performance.now();
+    for (const [id, info] of this.pauseableTimeouts) {
+      if (info.windowHandle === null) {
+        const windowHandle = window.setTimeout(() => {
+          this.pauseableTimeouts.delete(id);
+          info.callback();
+        }, info.delay);
+        this.pauseableTimeouts.set(id, { ...info, scheduledAt: now, windowHandle });
+      }
+    }
+  }
+
   // this doesn't block the pause/unpause key listener because that is registered first
   private startBlockingKeys(): void {
     if (this.blockAllKeysListener) return;
@@ -309,6 +370,7 @@ class PauseExtension implements JsPsychExtension {
 
     if (this.paused) {
       this.pauseEvents.push({ eventType: "pause", eventTime });
+      this.pausePluginTimeouts();
       this.startBlockingKeys();
       this.jsPsych.pauseExperiment();
       this.showOverlay(this.trialParams.pause_html, this.trialParams.pause_background_color);
@@ -328,6 +390,7 @@ class PauseExtension implements JsPsychExtension {
         this.unpauseTimeoutId = null;
         this.isCountingDown = false;
         this.stopBlockingKeys();
+        this.resumePluginTimeouts();
         this.jsPsych.resumeExperiment();
       }, this.trialParams.unpause_delay);
     }
