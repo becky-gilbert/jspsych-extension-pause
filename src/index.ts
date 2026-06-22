@@ -383,6 +383,7 @@ class PauseExtension implements JsPsychExtension {
       this.showOverlay(this.trialParams.unpause_html, this.trialParams.unpause_background_color);
       if (this.buttonElement) {
         this.buttonElement.innerHTML = this.trialParams.button_html(this.trialParams.button_label_pause, 0);
+        this.buttonElement.style.visibility = "hidden";
       }
       this.unpauseTimeoutId = setTimeout(() => {
         this.overlayElement?.remove();
@@ -391,6 +392,9 @@ class PauseExtension implements JsPsychExtension {
         this.isCountingDown = false;
         this.stopBlockingKeys();
         this.resumePluginTimeouts();
+        if (this.buttonElement) {
+          this.buttonElement.style.visibility = "visible";
+        }
         this.jsPsych.resumeExperiment();
       }, this.trialParams.unpause_delay);
     }
