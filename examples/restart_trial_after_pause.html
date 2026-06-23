@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>jsPsychExtensionPause Example</title>
+    <script src="https://unpkg.com/jspsych@8.2.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+    <!-- Once this extension package is published, you can load it from a CDN instead: -->
+    <!-- <script src="https://unpkg.com/extension-pause"></script> -->
+    <script src="../dist/index.browser.min.js"></script>
+    <link href="https://unpkg.com/jspsych@8.2.3/css/jspsych.css" rel="stylesheet" />
+  </head>
+
+  <body>
+    <script>
+      const jsPsych = initJsPsych({
+        on_finish: function() {
+          jsPsych.data.displayData();
+        },
+        extensions: [
+          {
+            type: jsPsychExtensionPause,
+            params: {
+              restart_after_pause: true,
+              unpause_delay: 1000,
+            }
+          }
+        ],
+      });
+
+      const start_demo = {
+        type: jsPsychHtmlButtonResponse,
+        choices: ["Start demo!"],
+        stimulus: ""
+      };
+
+      // Trial that restarts the same trial when the participant pauses during that trial.
+      // Set the extension's restart_after_pause parameter to true - the extension will add 
+      // restart_trial to the trial data, which will be set to true if there was a pause event
+      // during the trial and false if not.
+      // The trial is wrapped in a timeline node whose loop_function checks the restart_trial
+      // flag returned by the extension. If restart_trial is true, the trial runs again.
+      let trial_count = 0;
+      const trial_restart_after_pause = {
+        timeline: [
+          {
+            type: jsPsychHtmlButtonResponse,
+            stimulus: () => {
+              trial_count++;
+              return `<div style="font-size:28px;color:darkblue;line-height:2em;padding:0px 20%;"><p>This is a button response trial in a looping timeline: Trial ${trial_count}</p><p><strong>Press the space bar to pause and restart the trial.</strong></p><p>If this trial is paused, the same trial will be repeated after you click "Done", otherwise the experiment will move on.</p></div>`;
+            },
+            button_html: (choice, choice_index) => {
+              return `<button class="jspsych-btn" style="font-size:20px;">${choice}</button>`;
+            },
+            choices: ["Done"],
+            extensions: [ { type: jsPsychExtensionPause } ],
+          },
+        ],
+        loop_function: function(data) {
+          console.log(`repeat this trial: ${data.last(1).values()[0].restart_trial}`);
+          return data.last(1).values()[0].restart_trial === true;
+        },
+      };
+
+      jsPsych.run([start_demo, trial_restart_after_pause]);
+
+    </script>
+  </body>
+</html>

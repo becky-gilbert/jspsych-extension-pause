@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>jsPsychExtensionPause Example</title>
+    <script src="https://unpkg.com/jspsych@8.2.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.1.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-image-keyboard-response@2.1.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-preload@2.1.0"></script>
+    <!-- Once this extension package is published, you can load it from a CDN instead: -->
+    <!-- <script src="https://unpkg.com/extension-pause"></script> -->
+    <script src="../dist/index.browser.min.js"></script>
+    <link href="https://unpkg.com/jspsych@8.2.3/css/jspsych.css" rel="stylesheet" />
+  </head>
+  
+  <body>
+    <script>
+
+      const jsPsych = initJsPsych({
+        on_finish: function() {
+          jsPsych.data.displayData();
+        },
+        extensions: [
+          {
+            type: jsPsychExtensionPause,
+            // Init parameters will be applied to both the fixation and test trials
+            params: {
+              pause_html: `<p style="font-size:40px;">The experiment has been paused.</p>`,
+              use_unpause_countdown: true,
+              unpause_countdown_steps: ["Get ready...", "3", "2", "1"],
+              unpause_countdown_style: "font-size:40px",
+              unpause_delay: 4000,
+            },
+          },
+        ],
+      });
+
+      const preload = {
+        type: jsPsychPreload,
+        images: ['img/blue.png', 'img/orange.png']
+      };
+
+      const demo_info = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `<div style="padding:0px 20%;"><p>This demo shows a more practical use case for the pause/unpause extension, which is with continuously-running, time-limited trials that do not wait for a response.</p><p>This type of experiment might collect responses but use short trial timeout durations to keep the participant responding quickly.</p><p>Or this could represent a study on child gaze direction, where stimuli are presented for fixed durations and no keyboard/button response is collected.</p><p>In these cases, the experimenter may want to give the participant the option to pause/resume the trial sequence.</p></div>`,
+        choices: ["Next"],
+      };
+
+      const instructions = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `<p>In this experiment, a circle will appear in the center of the screen.</p><p>If the circle is blue, press the F key.</p>
+          <p>If the circle is orange, press the J key.</p><div style='width: 700px;'><div style='float: left;'><img src='img/blue.png'></img><p class='small'>Press the F key</p></div><div style='float: right;'><img src='img/orange.png'></img><p class='small'>Press the J key</p></div></div><div style="display:inline-block;"><strong>Press the space bar at any time to pause or resume.</strong></div>`,
+          choices: ["Start demo!"],
+        };
+
+      const test_stimuli = [
+        { stimulus: "img/blue.png",  correct_response: 'f'},
+        { stimulus: "img/orange.png",  correct_response: 'j'}
+      ];
+
+      const fixation = {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: '<div style="font-size:60px;">+</div>',
+        choices: "NO_KEYS",
+        trial_duration: function(){
+          return jsPsych.randomization.sampleWithoutReplacement([250, 500, 750, 1000, 1250, 1500, 1750, 2000], 1)[0];
+        },
+        data: {
+          task: 'fixation'
+        },
+        extensions: [ { type: jsPsychExtensionPause } ],
+      };
+
+      const test = {
+        type: jsPsychImageKeyboardResponse,
+        stimulus: jsPsych.timelineVariable('stimulus'),
+        choices: ['f', 'j'],
+        trial_duration: 1500,
+        data: {
+          task: 'response',
+          correct_response: jsPsych.timelineVariable('correct_response')
+        },
+        on_finish: function(data){
+          data.correct = jsPsych.pluginAPI.compareKeys(data.response, data.correct_response);
+        },
+        extensions: [ { type: jsPsychExtensionPause } ],
+      };
+
+      const test_procedure = {
+        timeline: [fixation, test],
+        timeline_variables: test_stimuli,
+        repetitions: 5,
+        randomize_order: true
+      };
+
+      jsPsych.run([preload, demo_info, instructions, test_procedure]);
+
+    </script>
+  </body>
+</html>

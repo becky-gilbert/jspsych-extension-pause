@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>jsPsychExtensionPause Example</title>
+    <script src="https://unpkg.com/jspsych@8.2.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.1.0"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+    <!-- Once this extension package is published, you can load it from a CDN instead: -->
+    <!-- <script src="https://unpkg.com/extension-pause"></script> -->
+    <script src="../dist/index.browser.min.js"></script>
+    <link href="https://unpkg.com/jspsych@8.2.3/css/jspsych.css" rel="stylesheet" />
+  </head>
+  
+  <body>
+    <script>
+      const jsPsych = initJsPsych({
+        on_finish: function() {
+          jsPsych.data.displayData();
+        },
+        extensions: [
+          {
+            type: jsPsychExtensionPause,
+            // Global parameters applied to every trial that uses this extension.
+            // Parameters can also be set on individual trials.
+            params: {
+              allow_key_response: false,
+              allow_button_response: true,
+              unpause_delay: 1000,
+              button_html: (label, label_index) => {
+                let html;
+                if (label_index === 0) {
+                  html = `<button class="jspsych-btn" style="font-size:20px;color:darkgray;background-color:#ebebeb;">${label}</button>`;
+                } else {
+                  html = `<button class="jspsych-btn" style="font-size:20px;color:darkgray;background-color:#ebebeb;">${label}</button>`;
+                }
+                return html;
+              },
+            },
+          },
+        ],
+      });
+
+      const start_demo = {
+        type: jsPsychHtmlButtonResponse,
+        choices: ["Start demo!"],
+        stimulus: ""
+      };
+
+      const trial_pause_button = {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: `<div style="font-size:30px;color:darkred;"><p>This is a keyboard response trial.</p><p>Pause and resume trial with the button in the lower right corner.<p><p>Press any key to end the trial.</p></div>`,
+        extensions: [ { type: jsPsychExtensionPause } ],
+      };
+
+      jsPsych.run([start_demo, trial_pause_button]);
+
+    </script>
+  </body>
+</html>

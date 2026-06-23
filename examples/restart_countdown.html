@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>jsPsychExtensionPause Example</title>
+    <script src="https://unpkg.com/jspsych@8.2.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+    <!-- Once this extension package is published, you can load it from a CDN instead: -->
+    <!-- <script src="https://unpkg.com/extension-pause"></script> -->
+    <script src="../dist/index.browser.min.js"></script>
+    <link href="https://unpkg.com/jspsych@8.2.3/css/jspsych.css" rel="stylesheet" />
+  </head>
+  
+  <body>
+    <script>
+      
+      const jsPsych = initJsPsych({
+        on_finish: function() {
+          jsPsych.data.displayData();
+        },
+        extensions: [
+          {
+            type: jsPsychExtensionPause,
+            // Global defaults applied to every trial that uses this extension.
+            // In this case, trials will use the unpause countdown with default settings and opaque white backgrounds.
+            // Individual trials can override any of these via their own params (see below).
+            params: {
+              use_unpause_countdown: true,
+              pause_background_color: "rgb(255, 255, 255)",
+              unpause_background_color: "rgb(255, 255, 255)",
+            },
+          },
+        ],
+      });
+
+      const start_demo = {
+        type: jsPsychHtmlButtonResponse,
+        choices: ["Start demo!"],
+        stimulus: ""
+      };
+
+      const countdown = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: '<p>This trial uses the unpause coundown with the default parameters.<br><br><strong>Press the space bar to pause, then press space again to unpause and see the countdown.</strong><br><br>Click the "Continue" button to end the trial and start the next demo.</p>',
+        choices: ['Continue'],
+        extensions: [ { type: jsPsychExtensionPause } ],
+      };
+
+      const custom_countdown = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: '<p>This trial uses a customized unpause coundown.<br><br><strong>Press the space bar to pause, then press space again to unpause and see the countdown.</strong><br><br>Click the "Continue" button to end the trial.</p>',
+        choices: ['Continue'],
+        extensions: [
+          {
+            type: jsPsychExtensionPause,
+            // Override the default countdown parameter values
+            params: {
+              // The countdown step duration is the total unpause_delay (4 seconds) divided by the number of steps (4)
+              // 4000 milliseconds / 4 steps = 1000 milliseconds per step
+              unpause_delay: 4000, 
+              unpause_countdown_steps: ["3", "2", "1", "Go!"],
+              unpause_countdown_style: "font-size:120px;color:darkgreen;",
+            }
+          }
+        ],
+      };
+
+      jsPsych.run([start_demo, countdown, custom_countdown]);
+
+    </script>
+  </body>
+</html>

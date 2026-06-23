@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>jsPsychExtensionPause Example</title>
+    <script src="https://unpkg.com/jspsych@8.2.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+    <!-- Once this extension package is published, you can load it from a CDN instead: -->
+    <!-- <script src="https://unpkg.com/extension-pause"></script> -->
+    <script src="../dist/index.browser.min.js"></script>
+    <link href="https://unpkg.com/jspsych@8.2.3/css/jspsych.css" rel="stylesheet" />
+  </head>
+  
+  <body>
+    <script>
+      const jsPsych = initJsPsych({
+        on_finish: function() {
+          jsPsych.data.displayData();
+        },
+        extensions: [ { type: jsPsychExtensionPause } ],
+      });
+
+      const start_demo = {
+        type: jsPsychHtmlButtonResponse,
+        choices: ["Start demo!"],
+        stimulus: ""
+      };
+
+      // Keyboard pausing with custom background color, HTML content, and delay after unpausing.
+      // This uses the defaults for allow_key_response (true), key_pause_unpause (space/' '), 
+      const trial_pause_key = {
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `<p style="font-size:40px;color:darkblue;">This is a button response trial.<br><br><strong>Pause and restart with the space key.</strong><br><br>Click the "Done" button below to end the trial.</p>`,
+        button_html: (choice, choice_index) => {
+          return `<button class="jspsych-btn" style="font-size:20px;">${choice}</button>`;
+        },
+        choices: ["Done!"],
+        extensions: [
+          {
+            type: jsPsychExtensionPause,
+            params: {
+              pause_background_color: "rgb(239, 75, 75)",
+              unpause_background_color: "rgb(42, 251, 49)",
+              pause_html: `<p style="font-size:80px;color:white">PAUSED</p>`,
+              unpause_html: `<p style="font-size:80px;color:white">RESTARTING...</p>`,
+              unpause_delay: 1000,
+            },
+          },
+        ],
+      };
+
+      jsPsych.run([start_demo, trial_pause_key]);
+
+    </script>
+  </body>
+</html>
