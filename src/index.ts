@@ -86,6 +86,28 @@ interface InitializeParameters {
    * @default false
    */
   restart_after_pause?: boolean;
+  /**
+   * If true, shows a built-in animated countdown during the unpause delay, instead of unpause_html.
+   * You can use the defaults or configure the countdown content/appearance with the unpause_countdown_* parameters.
+   * @default false
+   */
+  use_unpause_countdown?: boolean;
+  /**
+   * HTML-formatted content shown at each countdown step, in display order (first element shown first).
+   * The number of steps is determined by the length of this array. Each entry may be a
+   * plain string or an HTML string (e.g. `"<strong>3</strong>"`).
+   * Only used when use_unpause_countdown is true.
+   * @default ["3", "2", "1"]
+   */
+  unpause_countdown_steps?: string[];
+  /**
+   * CSS declarations applied to the countdown container element, as a single style string.
+   * Use this to control font size, color, font family, etc.
+   * Note: do not override position, text-align, or height — those are required for the animation.
+   * Only used when use_unpause_countdown is true.
+   * @default "font-size:80px;color:black;"
+   */
+  unpause_countdown_style?: string;
 }
 
 // Per-trial params are the same set of options as InitializeParameters.
@@ -156,6 +178,9 @@ class PauseExtension implements JsPsychExtension {
     pause_background_color: "rgba(255, 255, 255, 0.9)",
     unpause_background_color: "rgba(255, 255, 255, 0.9)",
     restart_after_pause: false,
+    use_unpause_countdown: false,
+    unpause_countdown_steps: ["3", "2", "1"],
+    unpause_countdown_style: "font-size:80px;color:black;",
   };
   // Effective params for the current trial: global defaults merged with any per-trial overrides.
   private trialParams: Required<InitializeParameters> = { ...this.params };
@@ -342,6 +367,30 @@ class PauseExtension implements JsPsychExtension {
     }
   }
 
+  private buildCountdownHtml(): string {
+    const { unpause_countdown_steps: steps, unpause_countdown_style: style, unpause_delay: delay } = this.trialParams;
+    const n = steps.length;
+    const duration = delay / 1000;
+
+    const keyframes = steps.map((_, i) => {
+      const start = Math.floor(i * 100 / n);
+      const end = Math.floor((i + 1) * 100 / n);
+      if (i === 0) {
+        return `@keyframes ep-cd-${i}{0%,${end}%{opacity:1}${end + 1}%,100%{opacity:0}}`;
+      } else if (i === n - 1) {
+        return `@keyframes ep-cd-${i}{0%,${start}%{opacity:0}${start + 1}%,100%{opacity:1}}`;
+      } else {
+        return `@keyframes ep-cd-${i}{0%,${start}%{opacity:0}${start + 1}%,${end}%{opacity:1}${end + 1}%,100%{opacity:0}}`;
+      }
+    }).join('');
+
+    const spans = steps.map((step, i) =>
+      `<span style="grid-area:1/1;text-align:center;opacity:${i === 0 ? 1 : 0};animation:ep-cd-${i} ${duration}s linear forwards">${step}</span>`
+    ).join('');
+
+    return `<style>${keyframes}</style><div style="display:grid;${style}">${spans}</div>`;
+  }
+
   private showOverlay(html: string, backgroundColor: string): void {
     if (!this.overlayElement) {
       this.overlayElement = document.createElement("div");
@@ -380,7 +429,10 @@ class PauseExtension implements JsPsychExtension {
     } else {
       this.pauseEvents.push({ eventType: "unpause", eventTime });
       this.isCountingDown = true;
-      this.showOverlay(this.trialParams.unpause_html, this.trialParams.unpause_background_color);
+      const unpauseHtml = this.trialParams.use_unpause_countdown
+        ? this.buildCountdownHtml()
+        : this.trialParams.unpause_html;
+      this.showOverlay(unpauseHtml, this.trialParams.unpause_background_color);
       if (this.buttonElement) {
         this.buttonElement.innerHTML = this.trialParams.button_html(this.trialParams.button_label_pause, 0);
         this.buttonElement.style.visibility = "hidden";
